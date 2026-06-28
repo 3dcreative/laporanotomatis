@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Report Express - Laporan Resmi A4</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f7ff',
+                            100: '#e0efff',
+                            500: '#0284c7',
+                            600: '#025a9c',
+                            700: '#0369a1',
+                            900: '#0c4a6e',
+                        },
+                        slate: {
+                            800: '#1e293b',
+                            900: '#0f172a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Google Fonts - Inter & Playfair Display -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;1,400&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        .sig-canvas-style {
+            touch-action: none;
+            background-color: #fafafa;
+            transition: all 0.2s ease;
+        }
+        .sig-canvas-style:hover {
+            background-color: #f4f4f5;
+        }
+
+        /* Ukuran Kertas Resmi A4 untuk Mode Pratinjau Ekspor */
+        .a4-document {
+            width: 210mm;
+            min-height: 297mm;
+            padding: 25mm 20mm;
+            margin: 0 auto;
+            background: #ffffff;
+            font-family: 'Arial', sans-serif;
+            color: #000000;
+            box-sizing: border-box;
+        }
+
+        /* SOLUSI HALAMAN KOSONG DI LAYAR */
+        @media screen {
+            .a4-document {
+                margin-bottom: 30px;
+                box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            }
+        }
+
+        /* SUSUNAN ATAS BAWAH (VERTIKAL) UNTUK DOKUMENTASI */
+        .preview-photo-vertical-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            margin-top: 15px;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .preview-photo-card-vertical {
+            border: 1px solid #000000;
+            padding: 10px;
+            background: #ffffff;
+            border-radius: 2px;
+            text-align: center;
+            page-break-inside: avoid;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        /* Mengatur tinggi gambar secara ketat agar muat 2 foto vertikal dalam 1 halaman A4 */
+        .preview-photo-card-vertical img {
+            max-width: 100%;
+            max-height: 280px; 
+            object-fit: contain;
+            margin: 0 auto;
+            display: block;
+            border: 1px solid #e2e8f0;
+        }
+
+        /* Desain Khusus Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* ------------------ SOLUSI MUTLAK ANTI HALAMAN KOSONG SAAT PRINT ------------------ */
+        @media print {
+            /* Sembunyikan semua elemen selain pratinjau dokumen */
+            header, main, footer, #preview-section > div > div:first-child, #custom-dialog, .no-print {
+                display: none !important;
+            }
+            body {
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            #preview-section {
+                background: transparent !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                min-height: auto !important;
+            }
+            #capture-pdf-target {
+                display: block !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 210mm !important;
+            }
+            /* Konfigurasi halaman fisik A4 super presisi */
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+            .a4-document {
+                width: 210mm !important;
+                height: 296.5mm !important; /* Trik 0.5mm lebih pendek agar browser tidak pernah membuat halaman kosong spillover */
+                max-height: 296.5mm !important;
+                page-break-after: always !important;
+                page-break-inside: avoid !important;
+                margin: 0 !important;
+                padding: 25mm 20mm !important;
+                box-shadow: none !important;
+                background: #ffffff !important;
+                box-sizing: border-box !important;
+                overflow: hidden !important; /* Kunci luapan teks penyebab lembar kosong */
+            }
+            .preview-photo-card-vertical {
+                page-break-inside: avoid !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+    <!-- TOP NAVIGATION BAR -->
+    <header class="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-200">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="p-2.5 bg-gradient-to-tr from-brand-600 to-brand-500 rounded-xl text-white shadow-md shadow-brand-500/20">
+                    <i data-lucide="file-check" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-slate-900 tracking-tight">E-Report Express</h1>
+                    <p class="text-xs text-slate-500">Premium Official Report Generator</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span class="w-1.5 h-1.5 mr-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    Sistem Aktif
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTAINER UTAMA FORMULA INPUT -->
+    <main class="max-w-4xl mx-auto px-4 py-8 sm:px-6 lg:px-8 flex-grow w-full" id="form-section">
+        <!-- Hero Header -->
+        <div class="text-center mb-10">
+            <span class="px-3 py-1 bg-brand-50 text-brand-700 text-xs font-semibold rounded-full border border-brand-100">Kepanitiaan & Mandiri Terintegrasi</span>
+            <h2 class="text-3xl font-extrabold text-slate-900 tracking-tight sm:text-4xl mt-3">
+                Rancang Laporan Resmi Sekolah
+            </h2>
+            <p class="mt-3 text-lg text-slate-600 max-w-xl mx-auto">
+                Konstruksi laporan pertanggungjawaban kegiatan (MPLS, Persami, Lomba, Sosialisasi) berstandar kertas A4 resmi dinas.
+            </p>
+        </div>
+
+        <form id="laporanForm" onsubmit="event.preventDefault();" class="space-y-6">
+            
+            <!-- SELEKTOR TIPE LAPORAN -->
+            <div class="bg-gradient-to-tr from-slate-900 to-slate-800 rounded-2xl p-6 text-white shadow-xl flex flex-col md:flex-row items-center justify-between gap-4">
+                <div class="space-y-1">
+                    <h4 class="text-base font-bold flex items-center gap-2 text-brand-100">
+                        <i data-lucide="settings-2" class="w-5 h-5"></i> Konfigurasi Jenis Laporan
+                    </h4>
+                    <p class="text-xs text-slate-300">Pilih format pengesahan sesuai jenis aktivitas sekolah Anda.</p>
+                </div>
+                <div class="flex bg-slate-800 p-1.5 rounded-xl border border-slate-700 w-full md:w-auto">
+                    <button type="button" id="btn-tipe-mandiri" onclick="setTipeLaporan('mandiri')"
+                        class="flex-1 md:flex-initial px-5 py-2.5 rounded-lg text-xs font-bold transition duration-200 bg-brand-600 text-white flex items-center justify-center gap-1.5">
+                        <i data-lucide="user" class="w-4 h-4"></i> Mandiri / Tugas Guru
+                    </button>
+                    <button type="button" id="btn-tipe-kepanitiaan" onclick="setTipeLaporan('kepanitiaan')"
+                        class="flex-1 md:flex-initial px-5 py-2.5 rounded-lg text-xs font-bold transition duration-200 text-slate-400 hover:text-white flex items-center justify-center gap-1.5">
+                        <i data-lucide="users" class="w-4 h-4"></i> Kepanitiaan (MPLS/Persami)
+                    </button>
+                </div>
+            </div>
+            
+            <!-- SEKSI 1: DATA UMUM KEGIATAN -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+                <div class="px-6 py-5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100 flex items-center space-x-3">
+                    <i data-lucide="clipboard-list" class="w-5 h-5 text-brand-600"></i>
+                    <h3 class="text-base font-bold text-slate-900">I. Data Umum Kegiatan</h3>
+                </div>
+                
+                <div class="p-6 space-y-5">
+                    <div>
+                        <label for="namaKegiatan" class="block text-sm font-semibold text-slate-700 mb-1">Nama Kegiatan</label>
+                        <input type="text" id="namaKegiatan" name="namaKegiatan" required
+                            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition placeholder-slate-400 text-sm"
+                            placeholder="Contoh: Sosialisasi Anti Bullying dan Kekerasan di Sekolah">
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                            <label for="waktu" class="block text-sm font-semibold text-slate-700 mb-1">Waktu Pelaksanaan</label>
+                            <input type="text" id="waktu" name="waktu" required
+                                class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition placeholder-slate-400 text-sm"
+                                placeholder="Contoh: Senin, 22 Juni 2026">
+                        </div>
+                        <div>
+                            <label for="lokasi" class="block text-sm font-semibold text-slate-700 mb-1">Tempat / Lokasi Kegiatan</label>
+                            <input type="text" id="lokasi" name="lokasi" required
+                                class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition placeholder-slate-400 text-sm"
+                                placeholder="Contoh: Gugus Kapten Japa SD Negeri 22 Dauh Puri">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="peserta" class="block text-sm font-semibold text-slate-700 mb-1">Peserta / Sasaran Kegiatan</label>
+                        <textarea id="peserta" name="peserta" rows="2" required
+                            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition placeholder-slate-400 text-sm"
+                            placeholder="Contoh: 40 peserta yang terdiri dari guru kelas 5 di gugus Kapten Japa"></textarea>
+                    </div>
+
+                    <div>
+                        <label for="dasarPenugasan" class="block text-sm font-semibold text-slate-700 mb-1">Dasar Penugasan (SK/Nomor SPT/Undangan)</label>
+                        <input type="text" id="dasarPenugasan" name="dasarPenugasan" required
+                            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition placeholder-slate-400 text-sm"
+                            placeholder="Contoh: SK Kepala Sekolah No: 1768/PITULAS">
+                    </div>
+                </div>
+            </div>
+
+            <!-- SEKSI 2: HASIL PELAKSANAAN KEGIATAN -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+                <div class="px-6 py-5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100 flex items-center space-x-3">
+                    <i data-lucide="award" class="w-5 h-5 text-brand-600"></i>
+                    <h3 class="text-base font-bold text-slate-900">II. Hasil Pelaksanaan Kegiatan</h3>
+                </div>
+                <div class="p-6 space-y-5">
+                    <div>
+                        <label for="proses" class="block text-sm font-semibold text-slate-700 mb-1">A. Jalannya Proses Kegiatan</label>
+                        <textarea id="proses" name="proses" rows="4" required
+                            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition placeholder-slate-400 text-sm"
+                            placeholder="Uraikan jalannya proses pelaksanaan acara pembukaan, rangkaian materi utama, hingga penutupan..."></textarea>
+                    </div>
+                    <div>
+                        <label for="pencapaian" class="block text-sm font-semibold text-slate-700 mb-1">B. Pencapaian / Hasil Utama Kegiatan</label>
+                        <textarea id="pencapaian" name="pencapaian" rows="4" required
+                            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition placeholder-slate-400 text-sm"
+                            placeholder="Sebutkan target kuantitatif/kualitatif yang tercapai. Contoh: Peserta memahami kekerasan di lingkungan sekolah..."></textarea>
+                    </div>
+                    <div>
+                        <label for="hambatan" class="block text-sm font-semibold text-slate-700 mb-1">C. Hambatan yang Dihadapi</label>
+                        <textarea id="hambatan" name="hambatan" rows="3" required
+                            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition placeholder-slate-400 text-sm"
+                            placeholder="Tulis kendala yang dialami panitia di lapangan, atau isi 'Tidak ada hambatan berarti' jika berjalan mulus..."></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SEKSI 3: TINDAK LANJUT & REKOMENDASI -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+                <div class="px-6 py-5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100 flex items-center space-x-3">
+                    <i data-lucide="trending-up" class="w-5 h-5 text-brand-600"></i>
+                    <h3 class="text-base font-bold text-slate-900">III. Tindak Lanjut & Rekomendasi</h3>
+                </div>
+                <div class="p-6">
+                    <label for="tindakLanjut" class="block text-sm font-semibold text-slate-700 mb-1">Rencana Tindak Lanjut Sekolah / Saran Evaluasi</label>
+                    <textarea id="tindakLanjut" name="tindakLanjut" rows="4" required
+                        class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition placeholder-slate-400 text-sm"
+                        placeholder="Uraikan saran konkret untuk perbaikan sistem atau fasilitas pada pelaksanaan kegiatan sejenis di masa depan..."></textarea>
+                </div>
+            </div>
+
+            <!-- SEKSI 4: IDENTITAS & PENGESAHAN (DUAL SIGNATURE SUPPORT) -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+                <div class="px-6 py-5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100 flex items-center space-x-3">
+                    <i data-lucide="user-check" class="w-5 h-5 text-brand-600"></i>
+                    <h3 class="text-base font-bold text-slate-900">IV. Identitas & Pengesahan Pelapor</h3>
+                </div>
+                <div class="p-6 space-y-6">
+                    
+                    <!-- INPUT KONDISIONAL TEMPAT & TANGGAL CETAK -->
+                    <div class="p-5 bg-brand-50/50 rounded-xl border border-brand-100 grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                            <label for="tempatCetak" class="block text-sm font-semibold text-slate-700 mb-1">Tempat Penyusunan / Cetak</label>
+                            <input type="text" id="tempatCetak" name="tempatCetak" required
+                                class="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition text-sm font-medium"
+                                placeholder="Contoh: Denpasar">
+                        </div>
+                        <div>
+                            <label for="tanggalCetak" class="block text-sm font-semibold text-slate-700 mb-1">Tanggal Penyusunan / Cetak</label>
+                            <input type="text" id="tanggalCetak" name="tanggalCetak" required
+                                class="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition text-sm font-medium"
+                                placeholder="Contoh: 24 Juni 2026">
+                        </div>
+                    </div>
+
+                    <!-- DOKUMEN TANDA TANGAN 1 (PELAPOR / KETUA PANITIA) -->
+                    <div class="p-5 bg-slate-50 rounded-xl border border-slate-200 space-y-4">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-100 text-brand-800">
+                            Pihak Pertama (Pelapor Utama)
+                        </span>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div>
+                                <label for="namaGuru" class="block text-sm font-semibold text-slate-700 mb-1" id="lbl-pelapor-1">Nama Pelapor Utama / Guru Pendamping</label>
+                                <input type="text" id="namaGuru" name="namaGuru" required
+                                    class="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition text-sm"
+                                    placeholder="Contoh: Drs. Hermawan Pratama, M.Pd.">
+                            </div>
+                            <div>
+                                <label for="nip" class="block text-sm font-semibold text-slate-700 mb-1">NIP (Tulis '-' jika Non-PNS)</label>
+                                <input type="text" id="nip" name="nip" required
+                                    class="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition text-sm"
+                                    placeholder="Contoh: 19780512 200501 1 003">
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-sm font-semibold text-slate-700">Tanda Tangan Pelapor Utama</label>
+                                <button type="button" onclick="hapusTandatangan(1)" class="inline-flex items-center text-xs font-semibold text-rose-600 hover:text-rose-800 transition">
+                                    <i data-lucide="eraser" class="w-3.5 h-3.5 mr-1"></i> Bersihkan Canvas 1
+                                </button>
+                            </div>
+                            <div class="relative rounded-xl border-2 border-dashed border-slate-300 overflow-hidden">
+                                <canvas id="signature-canvas-1" class="sig-canvas-style w-full h-36"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- DOKUMEN TANDA TANGAN 2 (KEPALA SEKOLAH) -->
+                    <div id="wrapper-tanda-tangan-2" class="hidden p-5 bg-slate-50 rounded-xl border border-slate-200 space-y-4">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 text-slate-800">
+                            Pihak Kedua (Kepala Sekolah)
+                        </span>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div>
+                                <label for="namaGuru2" class="block text-sm font-semibold text-slate-700 mb-1">Nama Kepala Sekolah</label>
+                                <input type="text" id="namaGuru2" name="namaGuru2"
+                                    class="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition text-sm"
+                                    placeholder="Contoh: Drs. H. Mulyono, M.Si.">
+                            </div>
+                            <div>
+                                <label for="nip2" class="block text-sm font-semibold text-slate-700 mb-1">NIP (Tulis '-' jika Non-PNS)</label>
+                                <input type="text" id="nip2" name="nip2"
+                                    class="w-full px-4 py-3 rounded-xl bg-white border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition text-sm"
+                                    placeholder="Contoh: 19691205 199403 1 002">
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-sm font-semibold text-slate-700">Tanda Tangan Kepala Sekolah</label>
+                                <button type="button" onclick="hapusTandatangan(2)" class="inline-flex items-center text-xs font-semibold text-rose-600 hover:text-rose-800 transition">
+                                    <i data-lucide="eraser" class="w-3.5 h-3.5 mr-1"></i> Bersihkan Canvas 2
+                                </button>
+                            </div>
+                            <div class="relative rounded-xl border-2 border-dashed border-slate-300 overflow-hidden">
+                                <canvas id="signature-canvas-2" class="sig-canvas-style w-full h-36"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- SEKSI 5: UPLOAD FOTO DOKUMENTASI -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+                <div class="px-6 py-5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100 flex items-center space-x-3">
+                    <i data-lucide="camera" class="w-5 h-5 text-brand-600"></i>
+                    <h3 class="text-base font-bold text-slate-900">V. Dokumentasi Kegiatan (Maks. 10 Foto)</h3>
+                </div>
+                <div class="p-6 space-y-4">
+                    <div class="flex items-center justify-center w-full">
+                        <label for="fotoInput" class="flex flex-col items-center justify-center w-full h-36 border-2 border-slate-300 border-dashed rounded-xl cursor-pointer bg-slate-50 hover:bg-slate-100/50 transition">
+                            <div class="flex flex-col items-center justify-center pt-5 pb-6">
+                                <i data-lucide="upload-cloud" class="w-8 h-8 text-slate-400 mb-2"></i>
+                                <p class="mb-1 text-sm text-slate-700 font-semibold">Klik untuk memilih foto dokumentasi</p>
+                                <p class="text-xs text-slate-500">Foto otomatis dikompresi agar dokumen PDF tetap ringan (Maks. 10 foto)</p>
+                            </div>
+                            <input id="fotoInput" type="file" class="hidden" accept="image/*" multiple />
+                        </label>
+                    </div>
+                    
+                    <!-- Status Kompresi Cerdas -->
+                    <div id="statusKompresi" class="hidden flex items-center justify-between p-3.5 bg-brand-50 rounded-xl text-brand-700 border border-brand-100">
+                        <div class="flex items-center space-x-2 text-sm font-medium">
+                            <div class="animate-spin rounded-full h-4 w-4 border-2 border-brand-600 border-t-transparent"></div>
+                            <span>Mengecilkan ukuran berkas foto tanpa mengurangi kejernihan dokumentasi...</span>
+                        </div>
+                    </div>
+
+                    <!-- Galeri Unggahan Foto -->
+                    <div id="galeriFoto" class="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-4">
+                        <!-- Komponen foto terpilih disuntikkan dinamis -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- TOMBOL PRATINJAU -->
+            <div class="pt-4">
+                <button type="button" onclick="siapkanPratinjau()" 
+                    class="w-full inline-flex items-center justify-center px-6 py-4 border border-transparent text-base font-bold rounded-2xl text-white bg-brand-600 hover:bg-brand-700 shadow-lg shadow-brand-500/20 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-500 transition duration-150 transform hover:-translate-y-0.5">
+                    <i data-lucide="eye" class="w-5 h-5 mr-2"></i> Buat Pratinjau Dokumen A4 Resmi
+                </button>
+            </div>
+        </form>
+    </main>
+
+    <!-- CONTAINER SCREEN PRATINJAU DOKUMEN -->
+    <section id="preview-section" class="hidden bg-slate-800 py-12 px-4 min-h-[calc(100vh-4rem)]">
+        <div class="max-w-5xl mx-auto">
+            
+            <!-- Bilah Kontrol Pratinjau -->
+            <div class="flex flex-col sm:flex-row justify-between items-center bg-slate-900 p-5 rounded-2xl border border-slate-700 mb-8 gap-4 shadow-xl">
+                <div class="flex items-center space-x-3">
+                    <div class="p-2 bg-slate-800 rounded-lg text-slate-400">
+                        <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h4 class="text-white font-bold text-sm">Pratinjau Hasil Laporan A4 Resmi</h4>
+                        <p class="text-xs text-slate-400">Silakan tinjau kembali tata letak dokumen formal Anda</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-3 w-full sm:w-auto justify-end">
+                    <button type="button" onclick="kembaliEdit()" 
+                        class="px-4 py-2.5 rounded-xl text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 font-semibold text-sm transition flex items-center justify-center">
+                        <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i> Edit Data
+                    </button>
+                    <button type="button" onclick="unduhPDF()" 
+                        class="px-5 py-2.5 rounded-xl text-white bg-brand-600 hover:bg-brand-500 font-semibold text-sm transition flex items-center justify-center shadow-lg shadow-brand-500/10">
+                        <i data-lucide="printer" class="w-4 h-4 mr-2"></i> Cetak / Simpan PDF
+                    </button>
+                </div>
+            </div>
+
+            <!-- CONTAINER DOKUMEN TARGET CONVERT (A4 PORTRAIT) -->
+            <div id="capture-pdf-target" class="space-y-0">
+                
+                <!-- LEMBARAN 1: HALAMAN UTAMA LAPORAN DINAS -->
+                <div id="hal-laporan-utama" class="a4-document text-black">
+                    <!-- Judul Kepala Laporan Resmi -->
+                    <div class="text-center font-bold uppercase border-b-4 border-double border-black pb-4 mb-6">
+                        <div class="text-lg tracking-wide" id="pdf-header-title">LAPORAN SINGKAT PELAKSANAAN TUGAS KEGIATAN</div>
+                    </div>
+
+                    <!-- Seksi I: Data Umum -->
+                    <div class="mb-5">
+                        <h4 class="font-bold text-[11pt] border-b border-black pb-0.5 mb-2 uppercase">I. DATA UMUM KEGIATAN</h4>
+                        <table class="w-full text-[10.5pt] leading-normal mb-2">
+                            <tbody>
+                                <tr>
+                                    <td class="w-[28%] font-bold py-1 align-top">Nama Kegiatan</td>
+                                    <td class="w-[2%] py-1 align-top">:</td>
+                                    <td id="pdf-nama-kegiatan" class="w-[70%] py-1 align-top font-semibold text-justify text-black"></td>
+                                </tr>
+                                <tr>
+                                    <td class="font-bold py-1 align-top">Waktu Pelaksanaan</td>
+                                    <td class="py-1 align-top">:</td>
+                                    <td id="pdf-waktu" class="py-1 align-top"></td>
+                                </tr>
+                                <tr>
+                                    <td class="font-bold py-1 align-top">Tempat Pelaksanaan</td>
+                                    <td class="py-1 align-top">:</td>
+                                    <td id="pdf-lokasi" class="py-1 align-top"></td>
+                                </tr>
+                                <tr>
+                                    <td class="font-bold py-1 align-top">Peserta / Sasaran</td>
+                                    <td class="py-1 align-top">:</td>
+                                    <td id="pdf-peserta" class="py-1 align-top whitespace-pre-line text-justify"></td>
+                                </tr>
+                                <tr>
+                                    <td class="font-bold py-1 align-top">Dasar Penugasan</td>
+                                    <td class="py-1 align-top">:</td>
+                                    <td id="pdf-dasar" class="py-1 align-top text-justify"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Seksi II: Hasil Pelaksanaan -->
+                    <div class="mb-5">
+                        <h4 class="font-bold text-[11pt] border-b border-black pb-0.5 mb-2 uppercase">II. HASIL PELAKSANAAN KEGIATAN</h4>
+                        
+                        <div class="mb-3 text-[10.5pt]">
+                            <p class="font-semibold text-black mb-1">A. Jalannya Proses Kegiatan:</p>
+                            <p id="pdf-proses" class="text-justify leading-relaxed whitespace-pre-line text-black"></p>
+                        </div>
+                        
+                        <div class="mb-3 text-[10.5pt]">
+                            <p class="font-semibold text-black mb-1">B. Pencapaian & Hasil Utama:</p>
+                            <p id="pdf-pencapaian" class="text-justify leading-relaxed whitespace-pre-line text-black"></p>
+                        </div>
+                        
+                        <div class="mb-3 text-[10.5pt]">
+                            <p class="font-semibold text-black mb-1">C. Hambatan yang Dihadapi:</p>
+                            <p id="pdf-hambatan" class="text-justify leading-relaxed whitespace-pre-line text-black"></p>
+                        </div>
+                    </div>
+
+                    <!-- Seksi III: Tindak Lanjut -->
+                    <div class="mb-5">
+                        <h4 class="font-bold text-[11pt] border-b border-black pb-0.5 mb-2 uppercase">III. TINDAK LANJUT & REKOMENDASI</h4>
+                        <p id="pdf-tindaklanjut" class="text-[10.5pt] text-justify leading-relaxed whitespace-pre-line text-black"></p>
+                    </div>
+
+                    <!-- Penutup Laporan (Dinamis via JS) -->
+                    <div class="mb-8 text-[10.5pt] text-justify leading-relaxed">
+                        <p id="pdf-penutup-text"></p>
+                    </div>
+
+                    <!-- KOLOM TANDA TANGAN DINAMIS (DAPAT BERUBAH MENJADI 1 ATAU 2 TANDA TANGAN BERDAMPINGAN) -->
+                    <div id="pdf-signature-block" class="mt-8 text-[10.5pt]">
+                        <!-- Akan diisi otomatis secara dinamis melalui script -->
+                    </div>
+                </div>
+
+                <!-- LEMBARAN LAMPIRAN (Halaman 2, dst. akan disisipkan secara otomatis sesuai jumlah foto) -->
+                <div id="pdf-lampiran-container"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FOOTER HAK CIPTA -->
+    <footer class="bg-white/40 border-t border-slate-200 py-6 text-center text-xs text-slate-500 mt-auto no-print">
+        <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center space-x-1.5 justify-center sm:justify-start">
+                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500"></i>
+                <span>E-Report Express &copy; 2026. Hak Cipta Dilindungi.</span>
+            </div>
+            <div class="text-slate-400">
+                Sistem Pembuat Laporan Otomatis oleh <span class="font-bold text-slate-700 hover:text-brand-600 transition">3D Creative</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- POPUP NOTIFIKASI KUSTOM (Menggantikan Alert Browser) -->
+    <div id="custom-dialog" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm hidden">
+        <div class="bg-white rounded-2xl border border-slate-100 max-w-sm w-full p-6 shadow-2xl transform transition-all scale-95 duration-200">
+            <div class="flex items-center space-x-3 text-rose-600 mb-4" id="dialog-icon-container">
+                <div class="p-2 bg-rose-50 rounded-full" id="dialog-icon-bg">
+                    <i data-lucide="alert-circle" class="w-6 h-6" id="dialog-icon"></i>
+                </div>
+                <h5 class="text-base font-bold text-slate-900" id="dialog-title">Notifikasi</h5>
+            </div>
+            <p id="dialog-message" class="text-sm text-slate-600 mb-6"></p>
+            <button onclick="tutupDialog()" class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm rounded-xl transition">
+                Mengerti
+            </button>
+        </div>
+    </div>
+
+    <!-- SCRIPT CORE LOGIKA -->
+    <script>
+        // Memulai Renderer Icon Lucide
+        lucide.createIcons();
+
+        let tipeLaporanTerpilih = 'mandiri'; // Default jenis laporan
+
+        // Set otomatis tempat & tanggal default untuk mempermudah pengguna
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('tempatCetak').value = "Denpasar";
+            
+            const opsiTanggal = { year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('tanggalCetak').value = new Date().toLocaleDateString('id-ID', opsiTanggal);
+        });
+
+        // Fungsi berpindah Jenis Laporan
+        function setTipeLaporan(tipe) {
+            tipeLaporanTerpilih = tipe;
+            const btnMandiri = document.getElementById('btn-tipe-mandiri');
+            const btnKepanitiaan = document.getElementById('btn-tipe-kepanitiaan');
+            const wrapTtd2 = document.getElementById('wrapper-tanda-tangan-2');
+            const lblPelapor1 = document.getElementById('lbl-pelapor-1');
+
+            if (tipe === 'kepanitiaan') {
+                btnKepanitiaan.className = "flex-1 md:flex-initial px-5 py-2.5 rounded-lg text-xs font-bold transition duration-200 bg-brand-600 text-white flex items-center justify-center gap-1.5";
+                btnMandiri.className = "flex-1 md:flex-initial px-5 py-2.5 rounded-lg text-xs font-bold transition duration-200 text-slate-400 hover:text-white flex items-center justify-center gap-1.5";
+                wrapTtd2.classList.remove('hidden');
+                lblPelapor1.innerText = "Nama Ketua Panitia Pelaksana";
+                document.getElementById('namaGuru2').setAttribute('required', 'true');
+                document.getElementById('nip2').setAttribute('required', 'true');
+                setTimeout(inisialisasiCanvas, 100);
+            } else {
+                btnMandiri.className = "flex-1 md:flex-initial px-5 py-2.5 rounded-lg text-xs font-bold transition duration-200 bg-brand-600 text-white flex items-center justify-center gap-1.5";
+                btnKepanitiaan.className = "flex-1 md:flex-initial px-5 py-2.5 rounded-lg text-xs font-bold transition duration-200 text-slate-400 hover:text-white flex items-center justify-center gap-1.5";
+                wrapTtd2.classList.add('hidden');
+                lblPelapor1.innerText = "Nama Pelapor Utama / Guru Pendamping";
+                document.getElementById('namaGuru2').removeAttribute('required');
+                document.getElementById('nip2').removeAttribute('required');
+            }
+        }
+
+        // ----------------- PROGRAM DUA TANDA TANGAN DIGITAL (CANVAS 1 & 2) -----------------
+        const canvas1 = document.getElementById('signature-canvas-1');
+        const ctx1 = canvas1.getContext('2d');
+        
+        const canvas2 = document.getElementById('signature-canvas-2');
+        const ctx2 = canvas2.getContext('2d');
+
+        let drawState = {
+            1: { isDrawing: false, lastX: 0, lastY: 0, canvas: canvas1, ctx: ctx1 },
+            2: { isDrawing: false, lastX: 0, lastY: 0, canvas: canvas2, ctx: ctx2 }
+        };
+
+        function inisialisasiCanvas() {
+            [1, 2].forEach(id => {
+                const state = drawState[id];
+                const rect = state.canvas.getBoundingClientRect();
+                if (rect.width === 0 || rect.height === 0) return;
+                
+                const dpr = window.devicePixelRatio || 1;
+                state.canvas.width = rect.width * dpr;
+                state.canvas.height = rect.height * dpr;
+                state.ctx.scale(dpr, dpr);
+                
+                state.ctx.strokeStyle = '#000000';
+                state.ctx.lineWidth = 2.5;
+                state.ctx.lineCap = 'round';
+                state.ctx.lineJoin = 'round';
+            });
+        }
+
+        window.addEventListener('resize', inisialisasiCanvas);
+        window.addEventListener('DOMContentLoaded', inisialisasiCanvas);
+
+        function dapatkanPosisi(e, canvasEl) {
+            const rect = canvasEl.getBoundingClientRect();
+            let clientX, clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else if (e.changedTouches && e.changedTouches.length > 0) {
+                clientX = e.changedTouches[0].clientX;
+                clientY = e.changedTouches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function startDrawing(e, id) {
+            const state = drawState[id];
+            state.isDrawing = true;
+            const pos = dapatkanPosisi(e, state.canvas);
+            state.lastX = pos.x;
+            state.lastY = pos.y;
+        }
+
+        function draw(e, id) {
+            const state = drawState[id];
+            if (!state.isDrawing) return;
+            const pos = dapatkanPosisi(e, state.canvas);
+            
+            state.ctx.beginPath();
+            state.ctx.moveTo(state.lastX, state.lastY);
+            state.ctx.lineTo(pos.x, pos.y);
+            state.ctx.stroke();
+            
+            state.lastX = pos.x;
+            state.lastY = pos.y;
+        }
+
+        function stopDrawing(id) {
+            drawState[id].isDrawing = false;
+        }
+
+        function registerCanvasEvents(id, canvasEl) {
+            canvasEl.addEventListener('mousedown', (e) => startDrawing(e, id));
+            canvasEl.addEventListener('mousemove', (e) => draw(e, id));
+            canvasEl.addEventListener('mouseup', () => stopDrawing(id));
+            canvasEl.addEventListener('mouseleave', () => stopDrawing(id));
+            canvasEl.addEventListener('touchstart', (e) => { startDrawing(e, id); e.preventDefault(); });
+            canvasEl.addEventListener('touchmove', (e) => { draw(e, id); e.preventDefault(); });
+            canvasEl.addEventListener('touchend', (e) => { stopDrawing(id); e.preventDefault(); });
+        }
+
+        registerCanvasEvents(1, canvas1);
+        registerCanvasEvents(2, canvas2);
+
+        function hapusTandatangan(id) {
+            const state = drawState[id];
+            state.ctx.save();
+            state.ctx.setTransform(1, 0, 0, 1, 0, 0);
+            state.ctx.clearRect(0, 0, state.canvas.width, state.canvas.height);
+            state.ctx.restore();
+        }
+
+        // ----------------- SISTEM KOMPRESI FOTO INSTAN (CANVAS API) -----------------
+        let listFotoBase64 = [];
+
+        document.getElementById('fotoInput').addEventListener('change', async function(e) {
+            const files = Array.from(e.target.files);
+            if (files.length === 0) return;
+
+            const limitFoto = 10;
+            const sisaSlot = limitFoto - listFotoBase64.length;
+            const fileDiambil = files.slice(0, sisaSlot);
+
+            if (fileDiambil.length === 0) {
+                tampilkanDialog("Batas Unggah", "Anda sudah mencapai batas maksimal pengunggahan (10 foto).");
+                return;
+            }
+
+            document.getElementById('statusKompresi').classList.remove('hidden');
+
+            for (let file of fileDiambil) {
+                try {
+                    const compressedBase64 = await prosesKompresiGambar(file);
+                    listFotoBase64.push(compressedBase64);
+                } catch (err) {
+                    console.error("Gagal mengompresi gambar:", err);
+                }
+            }
+
+            document.getElementById('statusKompresi').classList.add('hidden');
+            renderGaleriVisual();
+        });
+
+        function prosesKompresiGambar(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.src = event.target.result;
+                    img.onload = function() {
+                        const canvasComp = document.createElement('canvas');
+                        let targetWidth = 1000;
+                        let targetHeight = (img.height * targetWidth) / img.width;
+                        
+                        canvasComp.width = targetWidth;
+                        canvasComp.height = targetHeight;
+                        
+                        const ctxComp = canvasComp.getContext('2d');
+                        ctxComp.drawImage(img, 0, 0, targetWidth, targetHeight);
+                        
+                        const compressedBase64 = canvasComp.toDataURL('image/jpeg', 0.65);
+                        resolve(compressedBase64);
+                    }
+                    img.onerror = reject;
+                };
+                reader.onerror = reject;
+            });
+        }
+
+        function renderGaleriVisual() {
+            const galeri = document.getElementById('galeriFoto');
+            galeri.innerHTML = '';
+            
+            listFotoBase64.forEach((foto, index) => {
+                const item = document.createElement('div');
+                item.className = 'relative group border border-slate-200 rounded-xl overflow-hidden aspect-square bg-slate-100 shadow-sm';
+                item.innerHTML = `
+                    <img src="${foto}" class="w-full h-full object-cover">
+                    <button type="button" onclick="hapusFoto(${index})" class="absolute top-1.5 right-1.5 p-1 bg-red-600 hover:bg-red-700 text-white rounded-full shadow-md transition transform group-hover:scale-105">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                    <div class="absolute bottom-0 inset-x-0 bg-slate-900/60 backdrop-blur-xs text-[10px] text-white py-1 text-center font-medium">
+                        Foto ${index + 1}
+                    </div>
+                `;
+                galeri.appendChild(item);
+            });
+            lucide.createIcons();
+        }
+
+        function hapusFoto(index) {
+            listFotoBase64.splice(index, 1);
+            renderGaleriVisual();
+        }
+
+        function tampilkanDialog(judul, pesan, jenis = 'error') {
+            document.getElementById('dialog-title').innerText = judul;
+            document.getElementById('dialog-message').innerText = pesan;
+            
+            const iconBg = document.getElementById('dialog-icon-bg');
+            const iconContainer = document.getElementById('dialog-icon-container');
+            
+            if (jenis === 'success') {
+                iconContainer.className = 'flex items-center space-x-3 text-emerald-600 mb-4';
+                iconBg.className = 'p-2 bg-emerald-50 rounded-full';
+                document.getElementById('dialog-icon').setAttribute('data-lucide', 'check-circle');
+            } else {
+                iconContainer.className = 'flex items-center space-x-3 text-rose-600 mb-4';
+                iconBg.className = 'p-2 bg-rose-50 rounded-full';
+                document.getElementById('dialog-icon').setAttribute('data-lucide', 'alert-circle');
+            }
+            
+            lucide.createIcons();
+            document.getElementById('custom-dialog').classList.remove('hidden');
+        }
+
+        function tutupDialog() {
+            document.getElementById('custom-dialog').classList.add('hidden');
+        }
+
+        // ----------------- KONSTRUKSI LAPORAN A4 FORMAL -----------------
+        function siapkanPratinjau() {
+            const namaKegiatan = document.getElementById('namaKegiatan').value.trim();
+            const lokasi = document.getElementById('lokasi').value.trim();
+            const waktu = document.getElementById('waktu').value.trim();
+            const peserta = document.getElementById('peserta').value.trim();
+            const dasarPenugasan = document.getElementById('dasarPenugasan').value.trim();
+            const proses = document.getElementById('proses').value.trim();
+            const pencapaian = document.getElementById('pencapaian').value.trim();
+            const hambatan = document.getElementById('hambatan').value.trim();
+            const tindakLanjut = document.getElementById('tindakLanjut').value.trim();
+            
+            const tempatCetak = document.getElementById('tempatCetak').value.trim();
+            const tanggalCetak = document.getElementById('tanggalCetak').value.trim();
+
+            const namaGuru = document.getElementById('namaGuru').value.trim();
+            const nip = document.getElementById('nip').value.trim();
+            
+            const namaGuru2 = document.getElementById('namaGuru2').value.trim();
+            const nip2 = document.getElementById('nip2').value.trim();
+
+            if (!namaKegiatan || !lokasi || !waktu || !peserta || !dasarPenugasan || !proses || !pencapaian || !hambatan || !tindakLanjut || !namaGuru || !nip || !tempatCetak || !tanggalCetak) {
+                tampilkanDialog("Lengkapi Formulir", "Harap lengkapi semua kolom dalam formulir agar laporan dinas formal Anda valid.");
+                return;
+            }
+
+            if (tipeLaporanTerpilih === 'kepanitiaan') {
+                if (!namaGuru2 || !nip2) {
+                    tampilkanDialog("Lengkapi Data Kepanitiaan", "Untuk laporan tipe kepanitiaan, kolom Identitas Pihak Kedua (Kepsek) wajib diisi!");
+                    return;
+                }
+            }
+
+            const blankCanvas1 = document.createElement('canvas');
+            blankCanvas1.width = canvas1.width;
+            blankCanvas1.height = canvas1.height;
+            if (canvas1.toDataURL() === blankCanvas1.toDataURL()) {
+                tampilkanDialog("Tanda Tangan Pelapor Kosong", "Silakan coretkan tanda tangan digital Pelapor Utama terlebih dahulu!");
+                return;
+            }
+
+            if (tipeLaporanTerpilih === 'kepanitiaan') {
+                const blankCanvas2 = document.createElement('canvas');
+                blankCanvas2.width = canvas2.width;
+                blankCanvas2.height = canvas2.height;
+                if (canvas2.toDataURL() === blankCanvas2.toDataURL()) {
+                    tampilkanDialog("Tanda Tangan Kepsek Kosong", "Laporan kepanitiaan memerlukan verifikasi ganda. Mohon bubuhkan tanda tangan Kepala Sekolah!");
+                    return;
+                }
+            }
+
+            // GITHUB ADAPTATION: Menggunakan Fetch API ke GAS Web App sebagai pengganti google.script.run
+            const payload = { 
+                tipeLaporan: tipeLaporanTerpilih, namaKegiatan, lokasi, waktu, peserta, dasarPenugasan, proses, pencapaian, hambatan, tindakLanjut, tempatCetak, tanggalCetak, namaGuru, nip, namaGuru2, nip2 
+            };
+            
+            // Masukkan tautan Web App URL GAS Anda yang didapatkan dari proses Publish/Deploy as Web App
+            const webAppUrl = "https://script.google.com/macros/s/AKfycbwSteQpnbJJrKzAOrhm_vWL_dWdPoFdyLBRkhcngkFSo0xlbsYAg56aeRyLO6a7OdF-_A/exec";
+            
+            if (webAppUrl && webAppUrl !== "https://script.google.com/macros/s/AKfycbwSteQpnbJJrKzAOrhm_vWL_dWdPoFdyLBRkhcngkFSo0xlbsYAg56aeRyLO6a7OdF-_A/exec") {
+                fetch(webAppUrl, {
+                    method: 'POST',
+                    mode: 'no-cors', // Menghindari isu blokir CORS browser
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                })
+                .then(() => console.log("Berhasil merekam entri ke Google Sheets secara background."))
+                .catch(err => console.error("Koneksi API gagal:", err));
+            } else {
+                console.warn("Spreadsheet Log dilewati karena URL Web App belum diatur.");
+            }
+
+            document.getElementById('pdf-nama-kegiatan').innerText = namaKegiatan;
+            document.getElementById('pdf-waktu').innerText = waktu;
+            document.getElementById('pdf-lokasi').innerText = lokasi;
+            document.getElementById('pdf-peserta').innerText = peserta;
+            document.getElementById('pdf-dasar').innerText = dasarPenugasan;
+            
+            document.getElementById('pdf-proses').innerText = proses;
+            document.getElementById('pdf-pencapaian').innerText = pencapaian;
+            document.getElementById('pdf-hambatan').innerText = hambatan;
+            document.getElementById('pdf-tindaklanjut').innerText = tindakLanjut;
+
+            const headerTitle = document.getElementById('pdf-header-title');
+            const penutupTextEl = document.getElementById('pdf-penutup-text');
+
+            if (tipeLaporanTerpilih === 'kepanitiaan') {
+                headerTitle.innerText = "LAPORAN SINGKAT PERTANGGUNGJAWABAN KEGIATAN";
+                penutupTextEl.innerText = "Demikian laporan singkat ini disusun sebagai pertanggungjawaban atas pelaksanaan tugas yang diberikan. Atas perhatian dan dukungan semua pihak, kami ucapkan terima kasih.";
+            } else {
+                headerTitle.innerText = "LAPORAN SINGKAT PELAKSANAAN TUGAS KEGIATAN";
+                penutupTextEl.innerText = "Demikian laporan singkat ini disusun sebagai pertanggungjawaban atas pelaksanaan tugas yang diberikan. Atas perhatian dan dukungan Kepala Sekolah, kami ucapkan terima kasih.";
+            }
+
+            const sigBlockContainer = document.getElementById('pdf-signature-block');
+            sigBlockContainer.innerHTML = ''; 
+
+            if (tipeLaporanTerpilih === 'kepanitiaan') {
+                sigBlockContainer.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; margin-top: 30px; page-break-inside: avoid;">
+                        <div style="width: 45%; text-align: center;">
+                            <p>Mengetahui,</p>
+                            <p class="font-bold">Kepala Sekolah</p>
+                            <div class="h-16 flex items-center justify-center my-0.5">
+                                <img src="${canvas2.toDataURL()}" style="max-height: 64px; max-width: 180px; object-fit: contain;">
+                            </div>
+                            <p class="font-bold text-black text-[11pt]">${namaGuru2}</p>
+                            <p class="text-xs text-gray-700">${nip2 !== '-' ? 'NIP. ' + nip2 : 'Non-PNS'}</p>
+                        </div>
+                        
+                        <div style="width: 45%; text-align: center;">
+                            <p>${tempatCetak}, ${tanggalCetak}</p>
+                            <p class="font-bold">Ketua Panitia Pelaksana</p>
+                            <div class="h-16 flex items-center justify-center my-0.5">
+                                <img src="${canvas1.toDataURL()}" style="max-height: 64px; max-width: 180px; object-fit: contain;">
+                            </div>
+                            <p class="font-bold text-black text-[11pt]">${namaGuru}</p>
+                            <p class="text-xs text-gray-700">${nip !== '-' ? 'NIP. ' + nip : 'Non-PNS'}</p>
+                        </div>
+                    </div>
+                `;
+            } else {
+                sigBlockContainer.innerHTML = `
+                    <div class="flex justify-end mt-8" style="page-break-inside: avoid;">
+                        <div class="w-1/2 text-center">
+                            <p class="mb-0.5 text-gray-800">${tempatCetak}, ${tanggalCetak}</p>
+                            <p class="font-bold">Guru Pelapor,</p>
+                            <div class="h-28 flex items-center justify-center my-1.5">
+                                <img src="${canvas1.toDataURL()}" style="max-height: 95px; max-width: 180px; object-fit: contain;">
+                            </div>
+                            <p class="font-bold text-black text-[11pt]">${namaGuru}</p>
+                            <p class="text-xs text-gray-700">${nip !== '-' ? 'NIP. ' + nip : 'Non-PNS'}</p>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Susun Halaman Lampiran Dokumentasi secara Dinamis
+            const lampiranContainer = document.getElementById('pdf-lampiran-container');
+            lampiranContainer.innerHTML = ''; 
+
+            let halamanLampiranDiv;
+            let containerGrid;
+
+            listFotoBase64.forEach((fotoBase64, index) => {
+                if (index % 2 === 0) {
+                    halamanLampiranDiv = document.createElement('div');
+                    halamanLampiranDiv.className = 'a4-document text-black';
+                    
+                    const headerLampiran = document.createElement('div');
+                    headerLampiran.className = 'text-center font-bold uppercase border-b-4 border-double border-black pb-4 mb-6';
+                    headerLampiran.innerHTML = `
+                        <div class="text-lg tracking-wide">LAMPIRAN DOKUMENTASI KEGIATAN</div>
+                        <div class="text-xs font-normal mt-1 tracking-normal italic text-gray-700">Halaman Lampiran ${Math.floor(index/2) + 1}</div>
+                    `;
+                    halamanLampiranDiv.appendChild(headerLampiran);
+
+                    containerGrid = document.createElement('div');
+                    containerGrid.className = 'preview-photo-vertical-container';
+                    halamanLampiranDiv.appendChild(containerGrid);
+                    
+                    lampiranContainer.appendChild(halamanLampiranDiv);
+                }
+
+                const cardFoto = document.createElement('div');
+                cardFoto.className = 'preview-photo-card-vertical';
+                cardFoto.innerHTML = `
+                    <img src="${fotoBase64}">
+                    <p class="mt-2.5 text-xs font-bold text-gray-900">Dokumentasi Kegiatan ${index + 1}</p>
+                    <p class="text-[10px] text-gray-500 italic mt-0.5">Bukti otentik jalannya rangkaian kegiatan ${namaKegiatan}.</p>
+                `;
+                containerGrid.appendChild(cardFoto);
+            });
+
+            document.getElementById('form-section').classList.add('hidden');
+            document.getElementById('preview-section').classList.remove('hidden');
+            window.scrollTo(0, 0);
+        }
+
+        function kembaliEdit() {
+            document.getElementById('preview-section').classList.add('hidden');
+            document.getElementById('form-section').classList.remove('hidden');
+            window.scrollTo(0, 0);
+        }
+
+        // ----------------- NATIVE CETAK DAN SIMPAN PDF RESMI (ANTI BUG HALAMAN KOSONG) -----------------
+        function unduhPDF() {
+            window.print();
+        }
+    </script>
+</body>
+</html>
